@@ -1,0 +1,32 @@
+Groble 실제 런타임 연결 — 2026-11-30
+브랜치 feature/c-groble-live-integration, 기준 main b68de27.
+운영 활성화 완료를 뜻하지 않는다.
+
+구현
+- 기존 영속 웹훅 모듈을 Next 결제·채팅 요청 런타임에 연결.
+- 기본 PAYMENTS_ENABLED=false, 기존 대화/권한 유지. 키 누락 시 활성 설정 거부, mock 금지.
+- 동시 초기화 공유, 실패 시 캐시 재시도 및 DB 풀 정리. 인증은 매 요청 실행.
+- cold start: 사전 점검3초, 본문2초, DB3.5초로 제한.
+- 서버 설정에서 활성 여부만 화면에 전달. 주문 ID를 sessionStorage에 저장한 뒤 HTTPS Groble 결제창 이동.
+- 돌아오면 기존 서버 주문 조회 사용. 결제 성공 리다이렉트 자체로 권한을 부여하지 않음.
+- 공개 안내 문구 활성/비활성 구분. 비밀 키는 브라우저에 전달하지 않음.
+
+설정 예정
+- 500원 일반결제, 서비스 유형: 선택한 상대에게 대화 요청할 수 있는 권한1회. 상대 수락/답장을 보장하지 않음.
+- 진입 주소 https://saju-ebon-psi.vercel.app/matches
+- 이동 주소 https://saju-ebon-psi.vercel.app/orders/return
+- 웹훅 https://saju-ebon-psi.vercel.app/api/webhooks/groble
+- 이벤트 payment.completed, payment.cancel_requested, payment.refunded.
+- GROBLE_PAYMENT_URL / GROBLE_PRODUCT_ID / GROBLE_WEBHOOK_SECRET은 설정 후 비밀 환경 변수에 저장.
+- 이 계정에는 TG 상품이 있어 사용자에게 동일 스토어/전환 여부를 질문함. 답변 전 상품·웹훅 변경 없음.
+- 실제 배포는 B 권한 필요. main/배포/실결제/환불/공유DB 변경 없음.
+
+공식 문서 확인
+https://www.groble.im/help/guides/payment-window
+https://www.groble.im/help/guides/webhook
+https://www.groble.im/help/guides/webhook-events
+
+검증
+- 로컬 환경 복구가 느려 중단, 이 결과를 통과로 기록하지 않음.
+- CI 46386705679 변수명 lint 실패 후 수정.
+- CI 46386829507 결과는 작업 체크포인트 참조.
