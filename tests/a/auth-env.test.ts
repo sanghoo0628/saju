@@ -105,7 +105,7 @@ test('a server secret cannot be supplied as the browser publishable key', () => 
   assert.equal(JSON.stringify(observed).includes(secret), false);
 });
 
-test('A shell cannot enable either live or mock payments', () => {
+test('incomplete live payment configuration and mock payments are rejected', () => {
   assert.throws(() => parseServerEnv({ PAYMENTS_ENABLED: 'true' }), ConfigurationError);
   assert.throws(() => parseServerEnv({ MOCK_PAYMENTS_ENABLED: 'true' }), ConfigurationError);
 });

@@ -17,11 +17,11 @@ async function createRuntime() {
     ssl: paymentChatTls(connectionString, caPath, process.env.DATABASE_SSL_CA_PEM),
   } });
   try {
-    const module = await createGroblePaymentChatModule({ pool: database.pool, source: process.env,
+    const integration = await createGroblePaymentChatModule({ pool: database.pool, source: process.env,
       appOrigin: env.NEXT_PUBLIC_APP_URL,
       requireUserId: async () => (await requireVerifiedSchoolUser()).user.id,
       onUnexpectedError: error => logPaymentChatError('request', error) });
-    return { handle: module.handle, database };
+    return { handle: integration.handle, database };
   } catch (error) {
     try { await database.close(); } catch (cleanup) { logPaymentChatError('runtime', cleanup); }
     throw error;
