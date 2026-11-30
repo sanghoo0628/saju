@@ -3,6 +3,7 @@ import { requireVerifiedSchoolUser } from '@/lib/auth/require-user';
 import { ApiError } from '@/lib/http/api';
 import { ConfigurationError } from '@/lib/env/schema';
 import { CampusChat } from './campus-chat';
+import { getServerEnv } from '@/lib/env/server';
 
 export type CampusChatView = 'matches' | 'chat' | 'requests' | 'return';
 
@@ -19,5 +20,5 @@ export async function CampusChatPage({ view, initialRoomId, initialRequestId }: 
       <Link className="button primary" href="/login">로그인으로 이동</Link>
     </div></section>;
   }
-  return <CampusChat key={`${userId}:${view}:${initialRoomId ?? ''}:${initialRequestId ?? ''}`} userId={userId} view={view} initialRoomId={initialRoomId} initialRequestId={initialRequestId} />;
+  return <CampusChat key={`${userId}:${view}:${initialRoomId ?? ''}:${initialRequestId ?? ''}`} userId={userId} view={view} initialRoomId={initialRoomId} initialRequestId={initialRequestId} paymentsEnabled={getServerEnv().PAYMENTS_ENABLED} />;
 }

@@ -31,7 +31,7 @@ function configuration(source:Source,now:()=>number) {
   return {paymentUrl,productId,secret,previousSecret,previousSecretExpiresAt:expiry?Date.parse(expiry):undefined,now};
 }
 
-/** Fully composed server module. Not imported by the live runtime until team rollout approval. */
+/** Composed live module; new purchases stay disabled until PAYMENTS_ENABLED is configured. */
 export async function createGroblePaymentChatModule(options:{
   pool:TransactionPool;
   source:Source;
@@ -74,7 +74,8 @@ export async function createGroblePaymentChatModule(options:{
     // The legacy completion-only service path must not bypass the durable event inbox.
     gateway={productId:checkout.productId,checkoutUrl:reference=>checkout.checkoutUrl(reference),
       async verifyCompleted(){throw new ServiceError('PROVIDER_UNAVAILABLE','전용 결제 이벤트 수신 경로를 이용해주세요.');}};
-    const inbox=createGrobleInbox({pool:options.pool,verify});
+    // Cold start preflight <=3s + body <=2s + DB <=3.5s leaves response overhead.
+    const inbox=createGrobleInbox({pool:options.pool,verify,deadlineMs:3500});
     webhook=createGrobleWebhookHandler({receive:inbox.receive,onUnexpectedError:error=>report('request',error)});
   }
   const service=createService({repository:createPostgresRepository(options.pool),gateway});

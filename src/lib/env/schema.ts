@@ -29,6 +29,10 @@ const serverSchema = z.object({
   FORTUNE_DAILY_TOTAL_LIMIT: dailyLimit(15),
   PAYMENTS_ENABLED: flag,
   MOCK_PAYMENTS_ENABLED: flag,
+  DATABASE_URL: optionalText,
+  GROBLE_PAYMENT_URL: optionalUrl,
+  GROBLE_PRODUCT_ID: optionalText,
+  GROBLE_WEBHOOK_SECRET: optionalText,
   MATCHING_STRATEGY: z.enum(['legacy_demo_v1', 'saju_hybrid_v0_1']).optional(),
   // B legacy score HMAC key. Server-only, separate from SAJU_FINGERPRINT_SECRET.
   SCORE_HMAC_SECRET: optionalText,
@@ -49,8 +53,19 @@ const serverSchema = z.object({
   if (appUrl.username || appUrl.password || appUrl.pathname !== '/' || appUrl.search || appUrl.hash) issue('NEXT_PUBLIC_APP_URL');
   if (v.APP_ENV === 'development' && !['localhost', '127.0.0.1', '[::1]'].includes(appUrl.hostname)) issue('APP_ENV');
   if (v.APP_ENV === 'preview' && appUrl.protocol !== 'https:') issue('NEXT_PUBLIC_APP_URL');
-  // C's payment module has not been integrated; no success switch in the A shell.
-  if (v.PAYMENTS_ENABLED || v.MOCK_PAYMENTS_ENABLED) issue('PAYMENTS_ENABLED/MOCK_PAYMENTS_ENABLED');
+  if (v.MOCK_PAYMENTS_ENABLED) issue('MOCK_PAYMENTS_ENABLED');
+  if (v.PAYMENTS_ENABLED) {
+    if (appUrl.protocol !== 'https:') issue('NEXT_PUBLIC_APP_URL');
+    if (!v.DATABASE_URL) issue('DATABASE_URL');
+    if (!v.GROBLE_PAYMENT_URL) issue('GROBLE_PAYMENT_URL');
+    else {
+      const url = new URL(v.GROBLE_PAYMENT_URL);
+      if (url.protocol !== 'https:' || !['groble.im','www.groble.im'].includes(url.hostname)
+        || url.username || url.password || url.port || url.hash || !/^\/payment\/[^/]+\/?$/.test(url.pathname)) issue('GROBLE_PAYMENT_URL');
+    }
+    if (!v.GROBLE_PRODUCT_ID || v.GROBLE_PRODUCT_ID !== v.GROBLE_PRODUCT_ID.trim()) issue('GROBLE_PRODUCT_ID');
+    if (!v.GROBLE_WEBHOOK_SECRET || /\s/.test(v.GROBLE_WEBHOOK_SECRET)) issue('GROBLE_WEBHOOK_SECRET');
+  }
   if (v.APP_ENV === 'production') {
     if (appUrl.protocol !== 'https:') issue('NEXT_PUBLIC_APP_URL');
     if (!v.NEXT_PUBLIC_SUPABASE_URL) issue('NEXT_PUBLIC_SUPABASE_URL');

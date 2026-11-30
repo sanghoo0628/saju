@@ -13,6 +13,7 @@ import { MatchRecommendations } from './match-recommendations';
 import { createBrowserClient, PaymentChatClientError } from '../../packages/payment-chat/src/client';
 import { createCheckoutFlow, type CheckoutState } from '../../packages/payment-chat/src/checkout-flow';
 import { createCheckoutReturnStore } from '../../packages/payment-chat/src/checkout-return-store';
+import { beginGrobleCheckout } from '@/lib/groble-checkout';
 import { createInboxSession, initialInboxSelection, reconcileInboxSelection, type InboxSnapshot, type InboxSession } from '../../packages/payment-chat/src/inbox-session';
 import { recommendationAction } from '../../packages/payment-chat/src/recommendation-action';
 import { createSupabaseMessageSource } from '../../packages/payment-chat/src/supabase-message-source';
@@ -22,7 +23,7 @@ const safeError = (error: unknown) => error instanceof PaymentChatClientError
   ? error.message : '연결을 확인하고 다시 시도해주세요.';
 
 /** Authenticated composition only: no demo catalog, payment confirmation or fixed actor. */
-export function CampusChat({ userId, view, initialRoomId, initialRequestId }: { userId: string; view: CampusChatView; initialRoomId?: string; initialRequestId?: string }) {
+export function CampusChat({ userId, view, initialRoomId, initialRequestId, paymentsEnabled = false }: { userId: string; view: CampusChatView; initialRoomId?: string; initialRequestId?: string; paymentsEnabled?: boolean }) {
   const router = useRouter();
   const [api] = useState(() => createBrowserClient());
   const [supabase] = useState(() => createClient());
@@ -147,7 +148,7 @@ export function CampusChat({ userId, view, initialRoomId, initialRequestId }: { 
     const next = recommendationAction(userId, result.profile.userId, inbox);
     if (next.kind === 'disabled' || (next.kind === 'navigate' && !next.recheckPermission)) return;
     setSelected(result); setActionError(''); setPaymentOpen(true);
-    // New checkout is unavailable until Groble is configured. C rolls back failed checkout creation.
+    // Server decides whether new checkout is available; failed creation rolls back.
     void flowRef.current?.start(result.id);
   }
   function closePayment() { setPaymentOpen(false); flowRef.current?.reset(); setActionError(''); }
@@ -191,7 +192,7 @@ export function CampusChat({ userId, view, initialRoomId, initialRequestId }: { 
     {(view === 'requests' || view === 'chat') && profilesLoading ? <p role="status">대화 상대 정보를 확인하고 있어요.</p> : null}
     {(view === 'requests' || view === 'chat') && profilesFailed ? <div role="status"><p>일부 상대의 이름·학과 정보를 불러오지 못했어요. 대화 기능은 계속 이용할 수 있어요.</p>
       <button className="secondary" onClick={() => setProfileReload(value => value + 1)}>상대 정보 다시 불러오기</button></div> : null}
-    {view === 'matches' ? <MatchRecommendations userId={userId} matches={matches} loading={matchLoading} error={matchError} inbox={inbox}
+    {view === 'matches' ? <MatchRecommendations userId={userId} matches={matches} loading={matchLoading} error={matchError} inbox={inbox} paymentsEnabled={paymentsEnabled}
       onReloadMatches={() => { setMatchLoading(true); setMatchError(''); setReload(value => value + 1); }}
       onReloadInbox={() => { void sessionRef.current?.refresh(true); }} onStartMatch={start} onCheckPermission={checkPermission} /> : view === 'return' ? <div className="campus-empty"><p>결제창의 성공 표시 대신 서버에 저장된 주문 상태를 확인해요. 이 브라우저에 저장된 주문이 없다면 추천 화면에서 기존 주문을 확인해주세요.</p><Link href="/matches">무료 추천으로 돌아가기</Link></div> :
       <ChatPanel currentUserId={userId} profiles={profiles} api={api} rooms={inbox.rooms} requests={inbox.requests}
@@ -201,6 +202,10 @@ export function CampusChat({ userId, view, initialRoomId, initialRequestId }: { 
     {paymentOpen ? <PaymentDialog profile={selected?.profile ?? { userId: '', nickname: '결제한 상대', major: null }} state={checkout}
       busy={busy} actionError={actionError} onClose={closePayment} onRequest={() => { void requestChat(); }} onRecheck={recheck}
       onRetry={() => { if ('orderId' in checkout && checkout.orderId) recheck(); else if (selected) void flowRef.current?.start(selected.id); }}
-      paymentAction={{ kind: 'checkout', onCheckout: () => setActionError('결제 연결을 준비하고 있어요. 지금은 결제창으로 이동할 수 없어요.') }} /> : null}
+      paymentAction={{ kind: 'checkout', onCheckout: () => setActionError(beginGrobleCheckout({
+        enabled: paymentsEnabled, state: checkout, userId,
+        save: (user, order) => createCheckoutReturnStore().save(user, order),
+        navigate: url => window.location.assign(url),
+      })) }} /> : null}
   </div></div>;
 }

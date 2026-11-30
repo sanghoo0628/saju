@@ -7,8 +7,9 @@ import { recommendationAction } from '../../packages/payment-chat/src/recommenda
 import { Busy } from '../../packages/payment-chat-ui/src/ui';
 import { MatchProfilePhoto } from './match-profile-photo';
 
-export function MatchRecommendations({ userId, matches, loading, error, inbox, onReloadMatches, onReloadInbox, onStartMatch, onCheckPermission }: {
+export function MatchRecommendations({ userId, matches, loading, error, inbox, onReloadMatches, onReloadInbox, onStartMatch, onCheckPermission, paymentsEnabled = false }: {
   userId: string;
+  paymentsEnabled?: boolean;
   matches: MatchResultsResponse | null;
   loading: boolean;
   error: string;
@@ -19,7 +20,7 @@ export function MatchRecommendations({ userId, matches, loading, error, inbox, o
   onCheckPermission: (result: MatchResultCard) => void;
 }) {
   return <section aria-label="무료 추천 프로필">
-    <p className="campus-payment-status">새 결제는 연결 준비 중이에요. 이미 열린 대화와 받은 요청은 추가 결제 없이 이용할 수 있어요.</p>
+    <p className="campus-payment-status">{paymentsEnabled ? '선택한 상대에게 대화를 요청할 수 있는 권한은 500원이에요. 수락과 답장은 무료예요.' : '새 결제는 연결 준비 중이에요. 이미 열린 대화와 받은 요청은 추가 결제 없이 이용할 수 있어요.'}</p>
     {inbox.error ? <div role="alert"><p>{inbox.error}</p>{inbox.accessDenied
       ? <Link href="/login">다시 로그인</Link>
       : <button className="secondary" onClick={onReloadInbox}>대화 상태 다시 확인</button>}</div> : null}

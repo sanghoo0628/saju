@@ -1,14 +1,13 @@
 import 'server-only';
 import { createPaymentChatDatabase } from './postgres-repository';
-import { createPaymentChatHandler } from './payment-chat-handler';
-import { createService } from '../../packages/payment-chat/src/service';
-import { unavailablePaymentGateway } from './payment-gateway';
+import { createGroblePaymentChatModule } from './groble-module';
+import { createRuntimeCache } from './runtime-cache';
 import { requireVerifiedSchoolUser } from '@/lib/auth/require-user';
 import { getServerEnv } from '@/lib/env/server';
 import { logPaymentChatError } from './payment-chat-diagnostics';
 import { paymentChatTls } from './payment-chat-tls';
 
-function createRuntime() {
+async function createRuntime() {
   const env = getServerEnv();
   const connectionString = process.env.DATABASE_URL;
   if (!connectionString) throw new Error('DATABASE_URL is required');
@@ -17,18 +16,24 @@ function createRuntime() {
     max: 5,
     ssl: paymentChatTls(connectionString, caPath, process.env.DATABASE_SSL_CA_PEM),
   } });
-  const service = createService({ repository: database.repository, gateway: unavailablePaymentGateway });
-  const handle = createPaymentChatHandler({ service, appOrigin: env.NEXT_PUBLIC_APP_URL,
-    requireUserId: async () => (await requireVerifiedSchoolUser()).user.id,
-    onUnexpectedError: error => logPaymentChatError('request', error) });
-  return { handle, database };
+  try {
+    const module = await createGroblePaymentChatModule({ pool: database.pool, source: process.env,
+      appOrigin: env.NEXT_PUBLIC_APP_URL,
+      requireUserId: async () => (await requireVerifiedSchoolUser()).user.id,
+      onUnexpectedError: error => logPaymentChatError('request', error) });
+    return { handle: module.handle, database };
+  } catch (error) {
+    try { await database.close(); } catch (cleanup) { logPaymentChatError('runtime', cleanup); }
+    throw error;
+  }
 }
 
 // Cache infrastructure only; authentication is evaluated for every request.
-const shared = globalThis as typeof globalThis & { sajuPaymentChatRuntime?: ReturnType<typeof createRuntime> };
+const shared = globalThis as typeof globalThis & { sajuGrobleRuntime?: ReturnType<typeof createRuntimeCache<Awaited<ReturnType<typeof createRuntime>>>> };
 export async function handlePaymentChatRequest(request: Request): Promise<Response> {
   try {
-    const runtime = shared.sajuPaymentChatRuntime ??= createRuntime();
+    const getRuntime = shared.sajuGrobleRuntime ??= createRuntimeCache(createRuntime);
+    const runtime = await getRuntime();
     return await runtime.handle(request);
   } catch (error) {
     logPaymentChatError('runtime', error);

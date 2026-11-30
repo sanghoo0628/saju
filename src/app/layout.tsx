@@ -27,7 +27,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <main id="main">{children}</main>
         <footer className="site-footer">
           <div><Link className="brand footer-brand" href="/">사이<span className="brand-dot" /></Link><p>우연에서 시작하는 우리.</p></div>
-          <p>개발 미리보기 · 사주 결과는 오락과 대화의 참고용입니다.<br />결제는 연결 준비 중이며, 대화는 상대 수락 후 열립니다.</p>
+          <p>개발 미리보기 · 사주 결과는 오락과 대화의 참고용입니다.<br />대화는 상대 수락 후 열립니다.</p>
         </footer>
       </body>
     </html>
